@@ -124,18 +124,89 @@ async function sendToFirebase(emailData, result, userEmail) {
     }
 }
 
+const SUSPICIOUS_TLDS = [
+    'ru', 'su', 'cn', 'info', 'xyz', 'club', 'support', 'top', 'click', 'zip', 'kim'
+];
+
+function extractSenderDomain(fromField = '') {
+    const emailMatch = fromField.match(/@([a-z0-9.-]+\.[a-z]{2,})/i);
+    if (emailMatch && emailMatch[1]) {
+        return emailMatch[1].toLowerCase();
+    }
+    try {
+        const url = new URL(fromField);
+        return url.hostname.toLowerCase();
+    } catch {
+        return null;
+    }
+}
+
+function analyzeLinks(links = [], emailText = '', senderDomain = null) {
+    const linkIndicators = [];
+    let score = 0;
+
+    links.forEach(link => {
+        try {
+            const url = new URL(link);
+            const host = url.hostname.toLowerCase();
+            const normalizedHost = host.startsWith('www.') ? host.slice(4) : host;
+            const hostMentioned = emailText.includes(normalizedHost);
+            const tld = host.split('.').pop();
+
+            if (url.protocol !== 'https:') {
+                linkIndicators.push(`Unsecured link detected (${url.href})`);
+                score += 15;
+            }
+
+            if (!hostMentioned) {
+                linkIndicators.push(`Link domain ${host} not referenced in the email body/subject`);
+                score += 10;
+            }
+
+            if (senderDomain && !normalizedHost.endsWith(senderDomain)) {
+                linkIndicators.push(`Link domain ${host} differs from sender domain ${senderDomain}`);
+                score += 20;
+            }
+
+            if (host.includes('xn--')) {
+                linkIndicators.push(`Link uses punycode/obfuscated domain (${host})`);
+                score += 15;
+            }
+
+            if (SUSPICIOUS_TLDS.includes(tld)) {
+                linkIndicators.push(`Link uses high-risk TLD .${tld}`);
+                score += 15;
+            }
+
+            if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+                linkIndicators.push(`Link uses raw IP address (${host})`);
+                score += 25;
+            }
+        } catch {
+            linkIndicators.push('Malformed link detected (unable to parse)');
+            score += 10;
+        }
+    });
+
+    return { linkIndicators, score };
+}
+
 // Local Scan Function
 function runLocalBasicScan(emailData, isFallback = false) {
-    const body = emailData.body.toLowerCase();
-    const subject = emailData.subject.toLowerCase();
+    const body = (emailData.body || '').toLowerCase();
+    const subject = (emailData.subject || '').toLowerCase();
+    const emailText = `${subject} ${body}`;
     const indicators = [];
     let confidence = 0;
     
     const PHISHING_THRESHOLD = 45; 
+    const senderDomain = extractSenderDomain(emailData.from || '');
 
     const keywords = [
         'urgent', 'account suspended', 'verify account', 'click here to update', 
-        'password expired', 'payment failed', 'unauthorized access', 'invoice attached'
+        'password expired', 'payment failed', 'unauthorized access', 'invoice attached',
+        'confirm password', 'verify identity', 'bank account', 'update billing',
+        'reset your password', 'security alert', 'wire transfer', 'gift card'
     ];
     
     keywords.forEach(kw => {
@@ -146,27 +217,17 @@ function runLocalBasicScan(emailData, isFallback = false) {
     });
 
     if (emailData.links && emailData.links.length > 0) {
-        if (confidence < PHISHING_THRESHOLD) {
-            indicators.push("Links found (Requires manual verification)");
-            confidence += 10;
-        }
-        
-        const linkMismatch = emailData.links.some(link => {
-            try {
-                const url = new URL(link);
-                return !body.includes(url.hostname.toLowerCase()) && !subject.includes(url.hostname.toLowerCase()); 
-            } catch {
-                return true;
-            }
-        });
+        indicators.push(`Contains ${emailData.links.length} external link(s).`);
+        confidence += 8;
 
-        if (linkMismatch) {
-            indicators.push("Link domain does not match email context (high risk)");
-            confidence += 30;
+        const { linkIndicators, score } = analyzeLinks(emailData.links, emailText, senderDomain);
+        if (linkIndicators.length) {
+            indicators.push(...linkIndicators);
+            confidence += score;
         }
     }
 
-    confidence = Math.min(confidence, 90);
+    confidence = Math.min(confidence, 99);
     const isPhishing = confidence >= PHISHING_THRESHOLD; 
     
     let recommendation;
@@ -215,7 +276,8 @@ Subject: ${emailData.subject}
 Body: ${emailData.body.substring(0, 2000)}
 Links: ${emailData.links.slice(0, 10).join(', ')}
 
-IMPORTANT: Be conservative in flagging legitimate emails. Only flag as phishing if there are MULTIPLE strong indicators.`;
+IMPORTANT: Be conservative in flagging legitimate emails. Only flag as phishing if there are MULTIPLE strong indicators.
+Always cross-check link domains against the sender's domain and the email content. Raise confidence when links go to unrelated domains, use non-HTTPS protocols, or request credentials/logins.`;
 
     const response = await fetch(endpoint, {
       method: 'POST',

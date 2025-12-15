@@ -3,27 +3,47 @@
 <head>
   <meta charset="utf-8"/>
   <title>Dashboard</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
-  <div class="container">
-    <h2>Realtime Dashboard</h2>
-    <p>Shows opened email analyses as they arrive (timestamp shows when it was analyzed).</p>
+<body class="neon-bg">
+  <div class="dashboard-shell">
+    <header class="glass-panel hero-card">
+      <div class="hero-copy">
+        <div class="logo-badge">
+          <span class="logo-icon">🌸</span>
+          <strong>SuPra Detects</strong>
+          <span class="chip">Realtime dashboard</span>
+        </div>
+        <h1>Realtime dashboard mirror</h1>
+        <p>Install the extension, enable “Send to dashboard”, and your email scans will bloom here instantly.</p>
+      </div>
+    </header>
 
-    <table id="events">
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>User</th>
-          <th>From</th>
-          <th>Subject</th>
-          <th>Score</th>
-          <th>Reasons</th>
-          <th>Link checks</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <div class="glow-card table-card">
+      <div class="panel-header">
+        <div>
+          <h3>Live inbox monitor</h3>
+          <p class="muted">Newest events stream in automatically</p>
+        </div>
+        <span class="chip">Realtime</span>
+      </div>
+      <div class="table-wrapper">
+        <table id="events">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>From</th>
+              <th>Subject</th>
+              <th>Score</th>
+              <th>Reasons</th>
+              <th>Link checks</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <script type="module">

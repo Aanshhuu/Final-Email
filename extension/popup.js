@@ -2,6 +2,49 @@
 
 document.addEventListener('DOMContentLoaded', init);
 
+let cachedApiKey = '';
+
+const maskApiKey = (value) => {
+  if (!value) return '';
+  if (value.length <= 4) {
+    return '••••';
+  }
+  return `${'•'.repeat(Math.max(0, value.length - 4))}${value.slice(-4)}`;
+};
+
+function showApiKeySummary(keyValue) {
+  const summary = document.getElementById('api-key-summary');
+  cachedApiKey = keyValue || '';
+  if (!summary) return;
+  if (keyValue) {
+    summary.innerHTML = `<strong>API key stored</strong><div>${maskApiKey(keyValue)}</div>`;
+    summary.classList.remove('hidden');
+  } else {
+    summary.classList.add('hidden');
+    summary.textContent = '';
+  }
+}
+
+function setConfigCollapsed(collapsed) {
+  const configContent = document.getElementById('config-content');
+  const configToggle = document.getElementById('config-toggle');
+  const apiKeyEl = document.getElementById('apiKey');
+  if (!configContent || !configToggle) return;
+  if (collapsed) {
+    configContent.classList.add('collapsed');
+    configToggle.textContent = 'Edit secure settings';
+    if (apiKeyEl) {
+      apiKeyEl.value = '';
+    }
+  } else {
+    configContent.classList.remove('collapsed');
+    configToggle.textContent = 'Hide secure settings';
+    if (apiKeyEl) {
+      apiKeyEl.value = cachedApiKey;
+    }
+  }
+}
+
 async function init() {
   // Load saved settings
   const stored = await chrome.storage.local.get([
@@ -20,6 +63,15 @@ async function init() {
   const thresholdEl = document.getElementById('threshold');
   const firebaseToggle = document.getElementById('firebase-toggle');
   const userEmailEl = document.getElementById('user-email');
+  const emailGroup = document.getElementById('email-group');
+  const configToggle = document.getElementById('config-toggle');
+  if (configToggle) {
+    configToggle.addEventListener('click', () => {
+      const configContent = document.getElementById('config-content');
+      const collapsed = configContent?.classList.contains('collapsed');
+      setConfigCollapsed(!collapsed);
+    });
+  }
   
   if (stored.or_api_key) {
     apiKeyEl.value = stored.or_api_key;
@@ -32,18 +84,17 @@ async function init() {
   // Firebase settings
   if (firebaseToggle) {
     firebaseToggle.checked = stored.firebaseEnabled || false;
-    if (firebaseToggle.checked) {
-      document.getElementById('email-group').style.display = 'flex';
-      const saveDashboardBtn = document.getElementById('save-dashboard');
-      if (saveDashboardBtn) {
-        saveDashboardBtn.style.display = 'block';
-      }
+    if (emailGroup) {
+      emailGroup.classList.toggle('hidden', !firebaseToggle.checked);
     }
   }
   
   if (userEmailEl) {
     userEmailEl.value = stored.userEmail || '';
   }
+  
+  showApiKeySummary(stored.or_api_key);
+  setConfigCollapsed(Boolean(stored.or_api_key));
   
   // Load last analysis result if available
   loadLastResult();
@@ -53,30 +104,13 @@ async function init() {
   document.getElementById('clear').addEventListener('click', clearApiKey);
   document.getElementById('scan-btn').addEventListener('click', scanEmail);
   
-  // Dashboard save button
-  const saveDashboardBtn = document.getElementById('save-dashboard');
-  if (saveDashboardBtn) {
-    saveDashboardBtn.addEventListener('click', saveSettings);
-  }
-  
   if (firebaseToggle) {
     firebaseToggle.addEventListener('change', (e) => {
-      console.log('Toggle changed:', e.target.checked); // Debug log
-      
-      const emailGroup = document.getElementById('email-group');
-      const saveDashboardBtn = document.getElementById('save-dashboard');
-      
-      console.log('Email group element:', emailGroup); // Debug log
-      console.log('Save button element:', saveDashboardBtn); // Debug log
-      
+      const checked = e.target.checked;
       if (emailGroup) {
-        emailGroup.style.display = e.target.checked ? 'flex' : 'none';
-        console.log('Email group display set to:', emailGroup.style.display); // Debug log
+        emailGroup.classList.toggle('hidden', !checked);
       }
-      if (saveDashboardBtn) {
-        saveDashboardBtn.style.display = e.target.checked ? 'block' : 'none';
-      }
-      if (e.target.checked && userEmailEl && !userEmailEl.value) {
+      if (checked && userEmailEl && !userEmailEl.value) {
         showStatus('firebase-status', 'Please enter your email address (same one you used to login on the website)', 'info');
       }
     });
@@ -133,6 +167,8 @@ async function saveSettings() {
   });
   
   showStatus('key-status', '✓ Settings saved successfully', 'success');
+  showApiKeySummary(k);
+  setConfigCollapsed(true);
   
   if (firebaseEnabled) {
     showStatus('firebase-status', '✓ Dashboard integration enabled', 'success');
@@ -147,6 +183,8 @@ async function clearApiKey() {
   await chrome.storage.local.remove(['or_api_key']);
   document.getElementById('apiKey').value = '';
   showStatus('key-status', 'API key cleared', 'info');
+  showApiKeySummary(null);
+  setConfigCollapsed(false);
 }
 
 async function scanEmail() {

@@ -14,6 +14,8 @@ const successMessage = document.getElementById('success-message');
 const formTitle = document.getElementById('form-title');
 const toggleLink = document.getElementById('toggle-link');
 const toggleMessage = document.getElementById('toggle-message');
+const postSignup = document.getElementById('post-signup');
+const postSignup = document.getElementById('post-signup');
 
 // Toggle between login and signup
 toggleLink.addEventListener('click', (e) => {
@@ -39,6 +41,9 @@ toggleLink.addEventListener('click', (e) => {
     // Clear messages
     errorMessage.style.display = 'none';
     successMessage.style.display = 'none';
+    if (postSignup) {
+        postSignup.style.display = 'none';
+    }
 });
 
 // Handle form submission
@@ -52,6 +57,9 @@ form.addEventListener('submit', async (e) => {
     // Clear previous messages
     errorMessage.style.display = 'none';
     successMessage.style.display = 'none';
+    if (postSignup) {
+        postSignup.style.display = 'none';
+    }
     
     // Disable submit button during processing
     submitBtn.disabled = true;
@@ -68,6 +76,9 @@ form.addEventListener('submit', async (e) => {
             
             successMessage.textContent = 'Login successful! Redirecting...';
             successMessage.style.display = 'block';
+            if (postSignup) {
+                postSignup.style.display = 'none';
+            }
             
             // Redirect to home page after 1 second
             setTimeout(() => {
@@ -90,11 +101,14 @@ form.addEventListener('submit', async (e) => {
             
             successMessage.textContent = 'Account created! Redirecting...';
             successMessage.style.display = 'block';
+            if (postSignup) {
+                postSignup.style.display = 'block';
+            }
             
-            // Redirect to home page after 1 second
+            // Redirect to home page after 2.5 seconds
             setTimeout(() => {
                 window.location.href = 'home.html';
-            }, 1000);
+            }, 2500);
         }
         
     } catch (error) {
@@ -130,6 +144,12 @@ form.addEventListener('submit', async (e) => {
         
         errorMessage.textContent = errorText;
         errorMessage.style.display = 'block';
+        if (postSignup) {
+            postSignup.style.display = 'none';
+        }
+        if (postSignup) {
+            postSignup.style.display = 'none';
+        }
         
         // Re-enable submit button
         submitBtn.disabled = false;

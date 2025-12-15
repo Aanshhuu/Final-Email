@@ -356,6 +356,10 @@ function displayInlineResults(result) {
     title: title,
     message: `Confidence: ${confidence}% - ${result.recommendation}`
   });
+
+  if (confidence >= 70) {
+    playHighRiskAlert();
+  }
 }
 
 // Show error
@@ -405,6 +409,43 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+function playHighRiskAlert() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return;
+    }
+
+    const ctx = new AudioContextClass();
+    const scheduleTone = (frequency, startTime) => {
+      const oscillator = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(frequency, startTime);
+
+      gainNode.gain.setValueAtTime(0.0001, startTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.25, startTime + 0.05);
+      gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.4);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      oscillator.start(startTime);
+      oscillator.stop(startTime + 0.45);
+    };
+
+    const now = ctx.currentTime;
+    scheduleTone(880, now);
+    scheduleTone(660, now + 0.2);
+    scheduleTone(1040, now + 0.4);
+
+    setTimeout(() => ctx.close(), 1000);
+  } catch (error) {
+    console.warn('Unable to play alert sound:', error);
+  }
 }
 
 // Listen for messages from popup

@@ -4,7 +4,7 @@ import { auth, signOut } from './public/firebase-config.js';
 auth.onAuthStateChanged((user) => {
     if (!user) {
         // No user is signed in, redirect to login
-        window.location.href = 'login.html';
+        window.location.href = 'index.html';
     } else {
         // User is signed in
         console.log('User is authenticated:', user.email);
@@ -27,7 +27,7 @@ export async function logout() {
         chrome.storage.local.remove(['userEmail', 'userId', 'isLoggedIn']);
         
         // Redirect to login page
-        window.location.href = 'login.html';
+        window.location.href = 'index.html';
     } catch (error) {
         console.error('Error signing out:', error);
     }
